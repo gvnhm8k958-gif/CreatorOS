@@ -1,0 +1,13 @@
+const test=require('node:test'),a=require('node:assert/strict'),W=require('./workspace');
+const tx=(id,type,amount,date='2026-12-01')=>({id,type,amount,date,category:'Test',description:'Test transaction'});
+test('empty workspace round trips',()=>a.deepEqual(W.restore(JSON.stringify(W.empty())),W.empty()));
+test('unknown backup version rejected',()=>a.throws(()=>W.restore({version:99})));
+test('duplicate IDs rejected',()=>a.throws(()=>W.restore({...W.empty(),ledger:[tx('a','Income',5),tx('a','Income',6)]})));
+test('invalid calendar dates rejected',()=>a.throws(()=>W.validate('ledger',tx('a','Income',5,'2026-02-30'))));
+test('negative money rejected',()=>a.throws(()=>W.validate('ledger',tx('a','Income',-1))));
+test('monthly cash report uses cents',()=>a.deepEqual(W.financial([tx('a','Income',0.1),tx('b','Income',0.2),tx('c','Expense',0.1),tx('d','Income',100,'2026-11-01')],'2026-12'),{income:0.3,expense:0.1,net:0.2}));
+test('weighted metrics across posts',()=>{const p={platform:'TikTok',title:'Test',date:'2026-12-01',likes:10,comments:0,shares:0,revenue:1};const m=W.metrics([{...p,id:'a',views:100},{...p,id:'b',views:900}]);a.equal(m.engagement,2);a.equal(m.rpm,2);});
+test('zero-view metrics safe',()=>a.equal(W.metrics([]).rpm,0));
+test('deadlines exclude paid and published',()=>a.deepEqual(W.deadlines([{name:'A',due:'2026-12-01',status:'Paid'},{name:'B',due:'2026-12-01',status:'Agreed'}],[{title:'C',date:'2026-12-01',stage:'Published'}],'2026-12-10'),[{date:'2026-12-01',title:'B',kind:'Partnership',overdue:true}]));
+test('CSV protects formula-like strings',()=>a.equal(W.csv([{name:'=1+1'}],['name']),'"name"\r\n"\'=1+1"'));
+test('CSV escapes quotes',()=>a.equal(W.csv([{name:'A"B'}],['name']),'"name"\r\n"A""B"'));
